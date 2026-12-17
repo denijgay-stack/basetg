@@ -1,296 +1,166 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>BaseTG Manager</title>
-
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;background:#101820;color:white;
- font-family:Arial,sans-serif
-}
-header{
- padding:18px;background:#172733;
- font-size:21px;font-weight:bold
-}
-#status{padding:10px;color:#a9c6d8;font-size:13px}
-main{display:flex;height:calc(100vh - 100px)}
-#chats{
- width:35%;max-width:300px;min-width:110px;
- overflow:auto;border-right:1px solid #344653
-}
-.chat{
- padding:15px;border-bottom:1px solid #344653;
- cursor:pointer;overflow-wrap:anywhere
-}
-.chat.active{background:#23465d}
-#window{
- flex:1;display:flex;flex-direction:column;min-width:0
-}
-#title{padding:15px;background:#172733}
-#messages{
- flex:1;overflow:auto;padding:12px;
- display:flex;flex-direction:column
-}
-.msg{
- padding:10px 13px;background:#263c4b;
- border-radius:12px;margin:8px 0;
- max-width:85%;overflow-wrap:anywhere;
- white-space:pre-wrap
-}
-.msg.out{background:#17669a;align-self:flex-end}
-#send{display:flex;padding:10px;gap:7px}
-input{
- min-width:0;flex:1;background:#263c4b;
- color:white;border:0;border-radius:9px;padding:12px
-}
-button{
- background:#2696df;color:white;border:0;
- border-radius:9px;padding:12px;cursor:pointer
-}
-button:disabled{opacity:.5}
-#connect{
- margin:10px;padding:10px;background:#17669a
-}
+:root{color-scheme:dark;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#111c24;color:#edf3f8}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#172732;padding:14px 18px;border-bottom:1px solid #30434f}
+h1{font-size:19px;margin:0}button,input{font:inherit;border-radius:9px;padding:11px 13px}
+button{background:#278ad0;color:white;border:0;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button.secondary{background:#304654}input{background:#1d303e;color:white;border:1px solid #405764;min-width:0}
+#status{font-size:13px;color:#afbfca;padding:8px 18px;min-height:32px}
+#status.bad{color:#ffafa9}
+#login{margin:auto;width:min(94%,420px);background:#182a36;border:1px solid #334956;border-radius:16px;padding:24px;display:grid;gap:14px}
+#login h2{margin:0;font-size:21px}#login p{color:#b9c9d3;margin:0;line-height:1.4;font-size:14px}
+#workspace{display:flex;min-height:0;flex:1;overflow:hidden}
+#list{width:30%;min-width:235px;max-width:340px;display:flex;flex-direction:column;border-right:1px solid #30434f}
+#search{margin:10px}#chats{overflow:auto;flex:1}.chat{display:block;background:none;border-radius:0;width:100%;text-align:left;border-bottom:1px solid #283b47;padding:14px;overflow:hidden}
+.chat:hover,.chat.active{background:#254356}.chat strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preview{display:block;font-size:13px;color:#b0c4d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:5px}
+#thread{flex:1;min-width:0;display:flex;flex-direction:column}
+#chat-head{display:flex;align-items:center;gap:9px;background:#182a36;padding:12px 15px;min-height:52px}
+#title{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:18px;background:#111c24}
+.msg{max-width:min(82%,620px);align-self:flex-start;background:#263e4c;padding:10px 13px;border-radius:13px 13px 13px 3px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4}
+.msg.out{align-self:flex-end;background:#15567e;border-radius:13px 13px 3px 13px}.time{display:block;font-size:11px;color:#bbd3e0;text-align:right;margin-top:4px}
+#composer{display:flex;padding:11px;gap:8px;background:#172732;padding-bottom:max(11px,env(safe-area-inset-bottom))}
+#text{flex:1}.empty{margin:auto;color:#a9bdcb;font-size:14px;text-align:center;padding:16px}
+#back{display:none}
+[hidden]{display:none!important}
+@media(max-width:680px){#list{width:100%;max-width:none;min-width:0;border-right:none}#workspace:not(.open) #thread{display:none}#workspace.open #list{display:none}#back{display:block}header{padding:12px}#status{padding:8px 12px}#messages{padding:12px}}
 </style>
 </head>
-
 <body>
-
-<header>🤖 BaseTG Manager</header>
-
-<div id="status">Подключение...</div>
-
-<button id="connect" onclick="registerWebhook()">
-Подключить Telegram
-</button>
-
-<main>
-
- <div id="chats"></div>
-
- <section id="window">
-
-  <div id="title">Выбери переписку</div>
-
-  <div id="messages"></div>
-
-  <div id="send">
-   <input id="text" placeholder="Сообщение..." disabled>
-   <button id="sendBtn" disabled>➤</button>
-  </div>
-
- </section>
-
+<header>
+<h1>BaseTG Manager</h1>
+<button id="logout" type="button" class="secondary" hidden>Выйти</button>
+</header>
+<div id="status" role="status">Введите пароль панели</div>
+<form id="login">
+<h2>Вход администратора</h2>
+<p>Введите PANEL_KEY из Cloudflare. Токен Telegram-бота здесь не нужен.</p>
+<input type="password" id="key" autocomplete="current-password" required placeholder="Пароль панели">
+<button id="login-btn" type="submit">Войти</button>
+</form>
+<main id="workspace" hidden>
+<aside id="list">
+<input id="search" type="search" placeholder="Поиск по чатам">
+<div id="chats"></div>
+</aside>
+<section id="thread">
+<div id="chat-head"><button id="back" type="button" class="secondary">‹ Назад</button><strong id="title">Выберите чат</strong></div>
+<div id="messages" aria-live="polite"><div class="empty">Выберите переписку слева</div></div>
+<form id="composer">
+<input id="text" placeholder="Сообщение..." maxlength="4096" disabled autocomplete="off">
+<button id="send" type="submit" disabled>Отправить</button>
+</form>
+</section>
 </main>
-
 <script>
-const API = "https://basetg-server.arhipmihin4.workers.dev";
-
-let PANEL_KEY = sessionStorage.getItem("basetg_key");
-
-if (!PANEL_KEY) {
- PANEL_KEY = prompt("Введите пароль панели BaseTG");
- if (PANEL_KEY) {
-  sessionStorage.setItem("basetg_key", PANEL_KEY);
- }
+"use strict";
+const API="https://basetg-server.arhipmihin4.workers.dev".replace(/\/+$/,"");
+const $=id=>document.getElementById(id);
+let key="", selected=null, chats=[], timer=null, busy=false, sending=false, generation=0;
+function status(message,bad=false){$("status").textContent=message;$("status").classList.toggle("bad",bad)}
+function reset(message="Введите пароль панели"){
+ generation++;key="";selected=null;chats=[];sending=false;
+ sessionStorage.removeItem("basetg_key");clearTimeout(timer);timer=null;
+ $("workspace").hidden=true;$("workspace").classList.remove("open");$("logout").hidden=true;$("login").hidden=false;
+ $("key").value="";$("text").value="";$("text").disabled=true;$("send").disabled=true;
+ $("chats").replaceChildren();$("title").textContent="Выберите чат";empty($("messages"),"Выберите переписку");status(message);
 }
-
-const AUTH = {
- "Authorization": "Bearer " + (PANEL_KEY || "")
-};
-
-let selected = null;
-let chats = [];
-
-async function api(path, options={}) {
- const headers = {
-  ...AUTH,
-  ...(options.headers || {})
- };
-
- const response = await fetch(API + path, {
-  ...options,
-  headers
+async function api(path,opts={}){
+ const response=await fetch(API+path,{
+  ...opts,cache:"no-store",
+  headers:{Authorization:"Bearer "+key,...(opts.headers||{})}
  });
-
- const data = await response.json();
-
- if (!response.ok) {
-  throw new Error(data.error || data.description || "Ошибка сервера");
- }
-
+ let data;try{data=await response.json()}catch{throw new Error("Сервер вернул HTTP "+response.status)}
+ if(response.status===401){throw Object.assign(new Error("Неверный пароль панели"),{auth:true})}
+ if(!response.ok)throw new Error(data.error||"HTTP "+response.status);
  return data;
 }
-
-async function loadChats() {
- try {
-  chats = await api("/api/chats");
-
-  renderChats();
-
-  document.getElementById("status").textContent =
-   "🟢 Сервер подключён · Чатов: " + chats.length;
-
- } catch(e) {
-  document.getElementById("status").textContent =
-   "🔴 " + e.message;
+function empty(node,message){
+ const hint=document.createElement("div");hint.className="empty";hint.textContent=message;node.replaceChildren(hint);
+}
+function renderChats(){
+ const root=$("chats"),query=$("search").value.trim().toLowerCase();root.replaceChildren();
+ const filtered=chats.filter(c=>[c.title,c.username,c.chat_id,c.last_message].some(x=>String(x||"").toLowerCase().includes(query)));
+ if(!filtered.length){empty(root,query?"Ничего не найдено":"Пока нет сохранённых чатов. Пользователи могут включить историю командой /history_on.");return}
+ for(const c of filtered){
+  const id=String(c.chat_id),button=document.createElement("button");button.type="button";button.className="chat"+(id===selected?" active":"");
+  const title=document.createElement("strong");title.textContent=c.title||id;
+  const preview=document.createElement("span");preview.className="preview";preview.textContent=c.last_message||"";
+  button.append(title,preview);button.onclick=()=>openChat(id);root.append(button);
  }
 }
-
-function renderChats() {
- const root = document.getElementById("chats");
- root.innerHTML = "";
-
- chats.forEach(c => {
-  const el = document.createElement("div");
-
-  el.className = "chat" +
-   (selected === String(c.chat_id) ? " active" : "");
-
-  el.innerHTML = "";
-
-  const name = document.createElement("b");
-  name.textContent = c.title || c.chat_id;
-
-  const last = document.createElement("div");
-  last.style.fontSize = "12px";
-  last.style.color = "#a9c6d8";
-  last.textContent = c.last_message || "";
-
-  el.append(name, last);
-
-  el.onclick = () => openChat(String(c.chat_id));
-
-  root.appendChild(el);
+async function loadChats(){
+ const g=generation,r=await api("/api/chats");
+ if(g!==generation)return;
+ chats=r;renderChats();status("Сервер подключён · Чатов: "+chats.length);
+ if(selected!==null&&!chats.some(c=>String(c.chat_id)===selected)){
+   selected=null;$("workspace").classList.remove("open");$("text").disabled=true;$("send").disabled=true;
+   $("title").textContent="Выберите чат";empty($("messages"),"Чат удалён");
+ }
+}
+async function loadMessages(force=false){
+ const id=selected,g=generation;if(id===null)return;
+ const data=await api("/api/chats/"+encodeURIComponent(id)+"/messages");
+ if(g!==generation||selected!==id)return;
+ const root=$("messages");
+ const atBottom=root.scrollHeight-root.clientHeight-root.scrollTop<100;
+ const oldTop=root.scrollTop;
+ if(!data.length){empty(root,"Нет сообщений");return}
+ const nodes=data.map(m=>{
+  const bubble=document.createElement("div");bubble.className="msg"+(m.direction==="out"?" out":"");
+  bubble.textContent=m.text||"[Сообщение]";
+  const date=document.createElement("span");date.className="time";
+  date.textContent=new Date(Number(m.created_at)*1000).toLocaleString("ru-RU",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"});bubble.append(date);
+  return bubble;
  });
+ root.replaceChildren(...nodes);root.scrollTop=(atBottom||force)?root.scrollHeight:oldTop;
 }
-
-async function openChat(id) {
- selected = id;
-
- const c = chats.find(x => String(x.chat_id) === id);
-
- document.getElementById("title").textContent =
-  c?.title || id;
-
- document.getElementById("text").disabled = false;
- document.getElementById("sendBtn").disabled = false;
-
- renderChats();
-
- await loadMessages();
+async function openChat(id){
+ selected=id;$("workspace").classList.add("open");$("title").textContent=chats.find(c=>String(c.chat_id)===id)?.title||id;
+ $("text").disabled=false;$("send").disabled=sending;$("text").value="";empty($("messages"),"Загрузка...");
+ renderChats();try{await loadMessages(true)}catch(e){onError(e)}
 }
-
-async function loadMessages() {
- if (selected === null) return;
-
- try {
-  const data = await api(
-   "/api/chats/" + encodeURIComponent(selected) + "/messages"
-  );
-
-  const root = document.getElementById("messages");
-  root.innerHTML = "";
-
-  data.forEach(m => {
-   const el = document.createElement("div");
-
-   el.className = "msg" +
-    (m.direction === "out" ? " out" : "");
-
-   el.textContent = m.text || "[Сообщение]";
-
-   root.appendChild(el);
-  });
-
-  root.scrollTop = root.scrollHeight;
-
- } catch(e) {
-  document.getElementById("status").textContent =
-   "Ошибка сообщений: " + e.message;
- }
+function onError(e){if(e.auth)reset(e.message);else status(e.message==="Failed to fetch"?"Нет связи с Cloudflare. Проверь адрес сервера и PANEL_ORIGIN.":e.message,true)}
+async function tick(){
+ const g=generation;if(!key)return;
+ if(!busy){busy=true;try{await loadChats();await loadMessages()}catch(e){onError(e)}finally{busy=false}}
+ if(g===generation&&key)timer=setTimeout(tick,5000);
 }
-
-async function sendMessage() {
- const input = document.getElementById("text");
- const text = input.value.trim();
-
- if (!text || selected === null) return;
-
- const button = document.getElementById("sendBtn");
- button.disabled = true;
-
- try {
-  await api("/api/send", {
-   method: "POST",
-   headers: {
-    "Content-Type": "application/json"
-   },
-   body: JSON.stringify({
-    chat_id: selected,
-    text: text
-   })
-  });
-
-  input.value = "";
-
-  await loadMessages();
-  await loadChats();
-
- } catch(e) {
-  alert("Ошибка отправки: " + e.message);
- } finally {
-  button.disabled = false;
- }
+async function login(password){
+ const candidate=password.trim();if(!candidate)return;
+ clearTimeout(timer);key=candidate;generation++;$("login-btn").disabled=true;
+ try{
+  const info=await api("/api/status");if(info.mode!=="polling"||info.database!=="connected")throw new Error("Установи новый worker.js и проверь DB");
+  sessionStorage.setItem("basetg_key",key);$("key").value="";$("login").hidden=true;$("workspace").hidden=false;$("logout").hidden=false;
+  await tick();
+ }catch(e){reset(e.message);$("status").classList.add("bad")}
+ finally{$("login-btn").disabled=false}
 }
-
-async function registerWebhook() {
- const button = document.getElementById("connect");
-
- button.disabled = true;
- button.textContent = "Подключение...";
-
- try {
-  const result = await api("/api/register-webhook", {
-   method: "POST"
-  });
-
-  if (!result.ok) {
-   throw new Error(result.description || "Webhook не подключён");
-  }
-
-  button.textContent = "🟢 Telegram подключён";
-
-  alert("Telegram Webhook успешно подключён!");
-
- } catch(e) {
-  button.textContent = "Повторить подключение";
-  alert("Ошибка: " + e.message);
- } finally {
-  button.disabled = false;
- }
-}
-
-document.getElementById("sendBtn").onclick = sendMessage;
-
-document.getElementById("text").onkeydown = e => {
- if (e.key === "Enter") sendMessage();
+$("login").onsubmit=e=>{e.preventDefault();login($("key").value)};
+$("logout").onclick=()=>reset();
+$("search").oninput=renderChats;
+$("back").onclick=()=>$("workspace").classList.remove("open");
+$("composer").onsubmit=async e=>{
+ e.preventDefault();const id=selected,text=$("text").value.trim(),g=generation;
+ if(sending||!text||id===null)return;
+ sending=true;$("send").disabled=true;
+ try{
+  const result=await api("/api/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:id,text})});
+  if(g!==generation)return;
+  if(selected===id)$("text").value="";
+  await loadChats();await loadMessages(true);
+  if(result.warning)status(result.warning,true);
+ }catch(err){onError(err)}
+ finally{if(g===generation){sending=false;$("send").disabled=selected===null}}
 };
-
-loadChats();
-
-setInterval(() => {
- loadChats();
-
- if (selected !== null) {
-  loadMessages();
- }
-}, 5000);
-
+const saved=sessionStorage.getItem("basetg_key");if(saved)login(saved);
 </script>
 </body>
 </html>
