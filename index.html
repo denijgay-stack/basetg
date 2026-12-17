@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BaseTG Manager</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:white;font-family:Arial}
+header{padding:18px;background:#172733;font-size:21px;font-weight:bold}
+main{display:flex;height:calc(100vh - 60px)}
+#chats{width:35%;max-width:300px;overflow:auto;border-right:1px solid #344653}
+.chat{padding:15px;border-bottom:1px solid #344653;cursor:pointer}
+.chat.active{background:#23465d}
+#window{flex:1;display:flex;flex-direction:column;min-width:0}
+#title{padding:15px;background:#172733}
+#messages{flex:1;overflow:auto;padding:12px}
+.msg{padding:10px 13px;background:#263c4b;border-radius:12px;margin:8px 0;max-width:85%;overflow-wrap:anywhere}
+.msg.out{background:#17669a;margin-left:auto}
+#send{display:flex;padding:10px;gap:7px}
+input{min-width:0;flex:1;background:#263c4b;color:white;border:0;border-radius:9px;padding:12px}
+button{background:#2696df;color:white;border:0;border-radius:9px;padding:12px;cursor:pointer}
+#status{font-size:12px;color:#a9c6d8;padding:5px 15px}
+</style>
+</head>
+<body>
+<header>🤖 BaseTG Manager</header>
+<div id="status">Подключение к серверу...</div>
+<main>
+ <div id="chats"></div>
+ <section id="window">
+  <div id="title">Выбери переписку</div>
+  <div id="messages"></div>
+  <div id="send">
+   <input id="text" placeholder="Сообщение..." disabled>
+   <button id="sendBtn" disabled>➤</button>
+  </div>
+ </section>
+</main>
+<script>
+const API = ""; // Здесь будет адрес серверного API
+let selected = null;
+let chats = [];
+
+async function loadChats(){
+ try{
+  const r=await fetch(API+"/api/chats");
+  if(!r.ok)throw Error("Ошибка загрузки чатов");
+  chats=await r.json();
+  renderChats();
+  document.getElementById("status").textContent="Сервер подключён";
+ }catch(e){
+  document.getElementById("status").textContent="Ожидание подключения сервера";
+ }
+}
+
+function renderChats(){
+ const root=document.getElementById("chats");
+ root.innerHTML="";
+ chats.forEach(c=>{
+  const el=document.createElement("div");
+  el.className="chat"+(selected===c.id?" active":"");
+  el.textContent=c.title||String(c.id);
+  el.onclick=()=>openChat(c.id);
+  root.appendChild(el);
+ });
+}
+
+async function openChat(id){
+ selected=id;
+ const c=chats.find(x=>x.id===id);
+ document.getElementById("title").textContent=c?.title||id;
+ document.getElementById("text").disabled=false;
+ document.getElementById("sendBtn").disabled=false;
+ renderChats();
+ await loadMessages();
+}
+
+async function loadMessages(){
+ if(selected===null)return;
+ try{
+  const r=await fetch(API+"/api/chats/"+encodeURIComponent(selected)+"/messages");
+  if(!r.ok)throw Error();
+  const data=await r.json();
+  const root=document.getElementById("messages");
+  root.innerHTML="";
+  data.forEach(m=>{
+   const el=document.createElement("div");
+   el.className="msg"+(m.out?" out":"");
+   el.textContent=m.text;
+   root.appendChild(el);
+  });
+  root.scrollTop=root.scrollHeight;
+ }catch(e){}
+}
+
+async function sendMessage(){
+ const input=document.getElementById("text");
+ const text=input.value.trim();
+ if(!text||selected===null)return;
+ try{
+  const r=await fetch(API+"/api/send",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({chat_id:selected,text})
+  });
+  if(!r.ok)throw Error();
+  input.value="";
+  await loadMessages();
+ }catch(e){
+  alert("Не удалось отправить сообщение. Проверь сервер.");
+ }
+}
+
+document.getElementById("sendBtn").onclick=sendMessage;
+document.getElementById("text").onkeydown=e=>{
+ if(e.key==="Enter")sendMessage();
+};
+
+loadChats();
+setInterval(()=>{
+ loadChats();
+ if(selected!==null)loadMessages();
+},3000);
+</script>
+</body>
+</html>
