@@ -5,137 +5,292 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BaseTG Manager</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101820;color:white;font-family:Arial}
-header{padding:18px;background:#172733;font-size:21px;font-weight:bold}
-main{display:flex;height:calc(100vh - 60px)}
-#chats{width:35%;max-width:300px;overflow:auto;border-right:1px solid #344653}
-.chat{padding:15px;border-bottom:1px solid #344653;cursor:pointer}
+body{
+ margin:0;background:#101820;color:white;
+ font-family:Arial,sans-serif
+}
+header{
+ padding:18px;background:#172733;
+ font-size:21px;font-weight:bold
+}
+#status{padding:10px;color:#a9c6d8;font-size:13px}
+main{display:flex;height:calc(100vh - 100px)}
+#chats{
+ width:35%;max-width:300px;min-width:110px;
+ overflow:auto;border-right:1px solid #344653
+}
+.chat{
+ padding:15px;border-bottom:1px solid #344653;
+ cursor:pointer;overflow-wrap:anywhere
+}
 .chat.active{background:#23465d}
-#window{flex:1;display:flex;flex-direction:column;min-width:0}
+#window{
+ flex:1;display:flex;flex-direction:column;min-width:0
+}
 #title{padding:15px;background:#172733}
-#messages{flex:1;overflow:auto;padding:12px}
-.msg{padding:10px 13px;background:#263c4b;border-radius:12px;margin:8px 0;max-width:85%;overflow-wrap:anywhere}
-.msg.out{background:#17669a;margin-left:auto}
+#messages{
+ flex:1;overflow:auto;padding:12px;
+ display:flex;flex-direction:column
+}
+.msg{
+ padding:10px 13px;background:#263c4b;
+ border-radius:12px;margin:8px 0;
+ max-width:85%;overflow-wrap:anywhere;
+ white-space:pre-wrap
+}
+.msg.out{background:#17669a;align-self:flex-end}
 #send{display:flex;padding:10px;gap:7px}
-input{min-width:0;flex:1;background:#263c4b;color:white;border:0;border-radius:9px;padding:12px}
-button{background:#2696df;color:white;border:0;border-radius:9px;padding:12px;cursor:pointer}
-#status{font-size:12px;color:#a9c6d8;padding:5px 15px}
+input{
+ min-width:0;flex:1;background:#263c4b;
+ color:white;border:0;border-radius:9px;padding:12px
+}
+button{
+ background:#2696df;color:white;border:0;
+ border-radius:9px;padding:12px;cursor:pointer
+}
+button:disabled{opacity:.5}
+#connect{
+ margin:10px;padding:10px;background:#17669a
+}
 </style>
 </head>
+
 <body>
+
 <header>🤖 BaseTG Manager</header>
-<div id="status">Подключение к серверу...</div>
+
+<div id="status">Подключение...</div>
+
+<button id="connect" onclick="registerWebhook()">
+Подключить Telegram
+</button>
+
 <main>
+
  <div id="chats"></div>
+
  <section id="window">
+
   <div id="title">Выбери переписку</div>
+
   <div id="messages"></div>
+
   <div id="send">
    <input id="text" placeholder="Сообщение..." disabled>
    <button id="sendBtn" disabled>➤</button>
   </div>
+
  </section>
+
 </main>
+
 <script>
 const API = "https://basetg-server.arhipimihin4.workers.dev";
 
-const PANEL_KEY = sessionStorage.getItem("basetg_key")
-  || prompt("Введите пароль панели BaseTG");
+let PANEL_KEY = sessionStorage.getItem("basetg_key");
 
-if (PANEL_KEY) {
+if (!PANEL_KEY) {
+ PANEL_KEY = prompt("Введите пароль панели BaseTG");
+ if (PANEL_KEY) {
   sessionStorage.setItem("basetg_key", PANEL_KEY);
-}
-
-const AUTH = {
-  "Authorization": "Bearer " + PANEL_KEY
-}; // Здесь будет адрес серверного API
-let selected = null;
-let chats = [];
-
-async function loadChats(){
- try{
-  const r=await fetch(API+"/api/chats", {
-  headers: AUTH
-});
-  if(!r.ok)throw Error("Ошибка загрузки чатов");
-  chats=await r.json();
-  renderChats();
-  document.getElementById("status").textContent="Сервер подключён";
- }catch(e){
-  document.getElementById("status").textContent="Ожидание подключения сервера";
  }
 }
 
-function renderChats(){
- const root=document.getElementById("chats");
- root.innerHTML="";
- chats.forEach(c=>{
-  const el=document.createElement("div");
-  el.className="chat"+(selected===c.id?" active":"");
-  el.textContent=c.title||String(c.id);
-  el.onclick=()=>openChat(c.id);
+const AUTH = {
+ "Authorization": "Bearer " + (PANEL_KEY || "")
+};
+
+let selected = null;
+let chats = [];
+
+async function api(path, options={}) {
+ const headers = {
+  ...AUTH,
+  ...(options.headers || {})
+ };
+
+ const response = await fetch(API + path, {
+  ...options,
+  headers
+ });
+
+ const data = await response.json();
+
+ if (!response.ok) {
+  throw new Error(data.error || data.description || "Ошибка сервера");
+ }
+
+ return data;
+}
+
+async function loadChats() {
+ try {
+  chats = await api("/api/chats");
+
+  renderChats();
+
+  document.getElementById("status").textContent =
+   "🟢 Сервер подключён · Чатов: " + chats.length;
+
+ } catch(e) {
+  document.getElementById("status").textContent =
+   "🔴 " + e.message;
+ }
+}
+
+function renderChats() {
+ const root = document.getElementById("chats");
+ root.innerHTML = "";
+
+ chats.forEach(c => {
+  const el = document.createElement("div");
+
+  el.className = "chat" +
+   (selected === String(c.chat_id) ? " active" : "");
+
+  el.innerHTML = "";
+
+  const name = document.createElement("b");
+  name.textContent = c.title || c.chat_id;
+
+  const last = document.createElement("div");
+  last.style.fontSize = "12px";
+  last.style.color = "#a9c6d8";
+  last.textContent = c.last_message || "";
+
+  el.append(name, last);
+
+  el.onclick = () => openChat(String(c.chat_id));
+
   root.appendChild(el);
  });
 }
 
-async function openChat(id){
- selected=id;
- const c=chats.find(x=>x.id===id);
- document.getElementById("title").textContent=c?.title||id;
- document.getElementById("text").disabled=false;
- document.getElementById("sendBtn").disabled=false;
+async function openChat(id) {
+ selected = id;
+
+ const c = chats.find(x => String(x.chat_id) === id);
+
+ document.getElementById("title").textContent =
+  c?.title || id;
+
+ document.getElementById("text").disabled = false;
+ document.getElementById("sendBtn").disabled = false;
+
  renderChats();
+
  await loadMessages();
 }
 
-async function loadMessages(){
- if(selected===null)return;
- try{
-  const r=await fetch(API+"/api/chats/"+encodeURIComponent(selected)+"/messages");
-  if(!r.ok)throw Error();
-  const data=await r.json();
-  const root=document.getElementById("messages");
-  root.innerHTML="";
-  data.forEach(m=>{
-   const el=document.createElement("div");
-   el.className="msg"+(m.out?" out":"");
-   el.textContent=m.text;
+async function loadMessages() {
+ if (selected === null) return;
+
+ try {
+  const data = await api(
+   "/api/chats/" + encodeURIComponent(selected) + "/messages"
+  );
+
+  const root = document.getElementById("messages");
+  root.innerHTML = "";
+
+  data.forEach(m => {
+   const el = document.createElement("div");
+
+   el.className = "msg" +
+    (m.direction === "out" ? " out" : "");
+
+   el.textContent = m.text || "[Сообщение]";
+
    root.appendChild(el);
   });
-  root.scrollTop=root.scrollHeight;
- }catch(e){}
-}
 
-async function sendMessage(){
- const input=document.getElementById("text");
- const text=input.value.trim();
- if(!text||selected===null)return;
- try{
-  const r=await fetch(API+"/api/send",{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({chat_id:selected,text})
-  });
-  if(!r.ok)throw Error();
-  input.value="";
-  await loadMessages();
- }catch(e){
-  alert("Не удалось отправить сообщение. Проверь сервер.");
+  root.scrollTop = root.scrollHeight;
+
+ } catch(e) {
+  document.getElementById("status").textContent =
+   "Ошибка сообщений: " + e.message;
  }
 }
 
-document.getElementById("sendBtn").onclick=sendMessage;
-document.getElementById("text").onkeydown=e=>{
- if(e.key==="Enter")sendMessage();
+async function sendMessage() {
+ const input = document.getElementById("text");
+ const text = input.value.trim();
+
+ if (!text || selected === null) return;
+
+ const button = document.getElementById("sendBtn");
+ button.disabled = true;
+
+ try {
+  await api("/api/send", {
+   method: "POST",
+   headers: {
+    "Content-Type": "application/json"
+   },
+   body: JSON.stringify({
+    chat_id: selected,
+    text: text
+   })
+  });
+
+  input.value = "";
+
+  await loadMessages();
+  await loadChats();
+
+ } catch(e) {
+  alert("Ошибка отправки: " + e.message);
+ } finally {
+  button.disabled = false;
+ }
+}
+
+async function registerWebhook() {
+ const button = document.getElementById("connect");
+
+ button.disabled = true;
+ button.textContent = "Подключение...";
+
+ try {
+  const result = await api("/api/register-webhook", {
+   method: "POST"
+  });
+
+  if (!result.ok) {
+   throw new Error(result.description || "Webhook не подключён");
+  }
+
+  button.textContent = "🟢 Telegram подключён";
+
+  alert("Telegram Webhook успешно подключён!");
+
+ } catch(e) {
+  button.textContent = "Повторить подключение";
+  alert("Ошибка: " + e.message);
+ } finally {
+  button.disabled = false;
+ }
+}
+
+document.getElementById("sendBtn").onclick = sendMessage;
+
+document.getElementById("text").onkeydown = e => {
+ if (e.key === "Enter") sendMessage();
 };
 
 loadChats();
-setInterval(()=>{
+
+setInterval(() => {
  loadChats();
- if(selected!==null)loadMessages();
-},3000);
+
+ if (selected !== null) {
+  loadMessages();
+ }
+}, 5000);
+
 </script>
 </body>
 </html>
